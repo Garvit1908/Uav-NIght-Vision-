@@ -1,0 +1,1208 @@
+
+===== PAGE 1 =====
+Object Detection Under Low-Light Conditions for
+UAV Surveillance using Deep Low-Light
+Enhancement and AWGN-Robust Restoration
+A project report
+submitted by
+under the supervision of
+Dr. Amit Kumar Garg
+in partial fulfillment of
+the requirements for the degree of
+Bachelor of Technology
+in Electronics and Communication
+Engineering
+Department of Electronics and Communication Engineering
+Indian Institute of Information Technology Kota
+May 2026
+Garvit Saini        2023KUEC2014
+Srishti Singh      2023KUEC2025
+Kanak Meena   2023KUEC2024
+to the
+
+===== PAGE 2 =====
+DECLARATION
+(B.Tech Pre - Final)
+Department of Electronics and Communication Engineering
+IIIT Kota
+May 2026
+We hereby declare that the work reported in the project titled “Object Detection Under
+Low-Light Conditions for UAV Surveillance using Deep Low-Light Enhancement and
+AWGN-Robust Restoration” submitted for the partial fulfillment of B.Tech degree at
+the Department of Electronics and Communication Engineering, IIIT Kota, is record of
+our work carried out under the supervision of Dr. Amit Kumar Garg.
+Garvit Saini
+Srishti Singh
+Kanak Meena
+
+===== PAGE 3 =====
+CERTIFICATE
+It is certified that Garvit Saini, Srishti Singh and Kanak Meena has submitted project
+under my supervision for partial fulfillment of B.Tech degree in ECE on the topic
+“Object Detection Under Low-Light Conditions for UAV Surveillance using Deep Low-
+Light Enhancement and AWGN-Robust Restoration”. It is further certified that the
+above candidates has carried out the project work under my guidance during the
+academic session 2025-2026 at the Department of Electronics and Communication
+Engineering, IIIT Kota.
+Assistant Professor
+Department of Electronics and Communication Engineering
+IIIT Kota
+Dr. Amit Kumar Garg
+
+===== PAGE 4 =====
+ACKNOWLEDGEMENT
+As a matter of first importance, we offer our genuine thanks to our supervisor Dr.
+Amit Kumar Garg, Assistant Professor, IIIT Kota. We appreciate his support and help
+during the project work. Own Ideas/Acknowledgement
+Garvit Saini
+Srishti Singh
+Kanak Meena
+
+===== PAGE 5 =====
+Contents
+1 Introduction
+2 Preliminaries
+3 Literature Review
+4 System Design
+2
+3
+4
+5
+5 Training
+6 Results
+7 Conclusion
+Bibliography
+2
+3
+4
+5
+
+===== PAGE 6 =====
+Chapter 1: Introduction
+1
+1.1 Background and Motivation
+Unmanned Aerial Vehicles (UAVs), commonly known as drones, have emerged as one of the
+most transformative technologies in modern surveillance, reconnaissance, disaster
+management, and infrastructure monitoring. Their ability to cover vast geographic areas
+rapidly, access otherwise unreachable terrains, and operate with relatively low human risk
+has made them indispensable in both civilian and defense applications. A UAV-mounted
+camera captures a continuous stream of aerial images or video frames that are wirelessly
+transmitted to a ground control station (GCS) in real time, where operators or automated
+systems process the data for actionable intelligence.
+However, the practical utility of UAV-based surveillance systems is severely constrained
+under two compounding degradation conditions: low-light optical imaging and wireless
+channel noise during transmission. Night-time or low-illumination environments are precisely
+the scenarios in which surveillance systems are most critically needed — border monitoring,
+perimeter security, search-and-rescue operations, and post-disaster victim detection all
+frequently demand operation during hours of darkness or in poorly lit conditions. Under such
+conditions, images captured by drone cameras exhibit drastically reduced brightness, poor
+contrast, color distortion, and significant loss of fine structural detail. This makes
+downstream tasks such as object detection and human identification highly unreliable.
+Compounding this optical challenge is the physics of wireless data transmission. A UAV
+operates in a dynamic, mobile radio environment. As the drone transmits compressed image
+data over a wireless link to the ground station, the signal passes through a fading multipath
+channel that introduces additive noise, signal distortion, and potential packet loss. Even if the
+drone camera captures the best possible image, the received image at the ground station
+may be significantly degraded due to channel noise. In communication engineering, the most
+fundamental and commonly modeled form of this degradation is Additive White Gaussian
+Noise (AWGN), which represents the cumulative effect of thermal noise, atmospheric
+interference, and receiver electronics noise distributed uniformly across all frequencies. The
+impact of AWGN on a received image manifests as random pixel-level intensity perturbations
+that corrupt fine textures, edges, and structural features — the very elements that object
+detectors rely on.
+This project addresses both of these degradation pathways in a unified, end-to-end deep
+learning pipeline for UAV surveillance. The system takes a low-light UAV image, optionally
+imulates wireless channel noise degradation using an AWGN model, restores the degraded
+image using a trained deep CNN-based enhancement model named UAVNightVisionNet, and
+finally performs object detection on the enhanced output using YOLOv8.
+
+===== PAGE 7 =====
+2
+The central engineering contribution is a communication-aware image restoration model that
+is explicitly trained to be robust against AWGN channel degradation, ensuring reliable
+surveillance performance not only under ideal optical conditions but also under realistic
+wireless transmission impairments.
+1.2 Problem Statement
+UAV-based surveillance systems deployed in low-light environments face a dual signal
+degradation challenge:
+Stage 1 — Optical Degradation at the Sensor: Images captured by drone cameras in
+nighttime or poorly illuminated conditions suffer from:
+Severely reduced luminance and brightness
+Low contrast between objects of interest and background
+Color channel imbalance and distortion
+Loss of edge definition and fine structural detail
+Reduced signal-to-noise ratio (SNR) due to elevated sensor noise
+Stage 2 — Channel Degradation During Wireless Transmission: As the captured image data
+is transmitted over the wireless link from UAV to the GCS, it passes through a noisy
+communication channel that introduces:
+Additive White Gaussian Noise (AWGN) across all frequency components
+Pixel-level random intensity corruption
+Further degradation of already weakened image features
+Reduction in effective SNR of the received image signal
+The combined effect of these two degradation stages results in received images at the
+ground station that exhibit severely compromised visual quality. Object detection systems
+applied directly to such images yield very low detection confidence, high miss rates, and
+elevated false alarm rates. The core problem is therefore: given a received image that has
+been doubly degraded by low-light optical conditions and wireless channel noise, how can
+one recover a clean, well-illuminated image with sufficient structural fidelity to enable
+reliable automated object detection?
+This is fundamentally a signal recovery problem grounded in ECE principles: the received
+signal is the true image corrupted by an illumination model and an additive noise model, and
+the objective is to invert both degradation processes jointly using a learned restoration
+function.
+
+===== PAGE 8 =====
+The mathematical formulation of the received image signal y can be stated as:
+where  x  is the ideal well-lit scene image,           represents the low-light imaging operator that
+reduces illumination and introduces color distortion, and                    is the AWGN channel
+noise with zero mean and variance σ^2. The goal of the enhancement model     is to recover
+an estimate    such that:
+minimizing a composite perceptual and reconstruction loss over the training distribution of
+paired low-light and normal-light image samples.
+1.3 UAV Surveillance: Challenges in Low-Light and Noisy Conditions
+The deployment of UAVs for surveillance is subject to a unique set of imaging and
+communication constraints that differ significantly from ground-based camera systems.
+Understanding these challenges motivates the design choices made throughout this project.
+Aerial Perspective and Scale Variation: UAV cameras capture scenes from elevated
+altitudes, causing objects of interest (pedestrians, vehicles, structures) to appear small
+relative to the image frame. This scale reduction means that the useful signal energy of a
+target object occupies far fewer pixels compared to ground-level imaging. Any noise or blur
+therefore has a disproportionately large impact on the detectability of small objects.
+Dynamic Flight Conditions: Drones operate in varying atmospheric conditions including
+wind turbulence, vibration, and rapid altitude changes. These dynamics introduce motion
+blur and defocus into captured images, further reducing image quality, particularly in low-
+light conditions where longer effective exposure times are required.
+Low-Light Optical Constraints: In the absence of sufficient ambient illumination, camera
+sensors operating aboard UAVs face the fundamental tradeoff between exposure time,
+aperture, and ISO sensitivity. Increasing ISO amplifies sensor noise (shot noise, thermal
+noise, read noise), while increasing exposure time introduces motion blur. Artificial lighting
+(flashlights, searchlights) has very limited effectiveness at typical UAV operational altitudes.
+As noted by Singh et al. in their work on UAV low-light image enhancement, "flashes and
+artificial lighting have little to no effect in the aerial context where the lighting conditions are
+dependent on the weather, which is unalterable" [1].
+Wireless Transmission Channel: UAV image transmission typically occurs over licensed or
+unlicensed radio frequency bands (e.g., 2.4 GHz, 5.8 GHz, or dedicated telemetry bands).
+The wireless channel between a moving UAV and a fixed GCS is subject to Doppler effects,
+multipath fading, and thermal noise, all of which degrade the received signal quality. The
+effective SNR of the received image data at the GCS depends on transmission power,
+antenna gain, channel conditions, and distance — all of which vary dynamically during a UAV
+mission.
+3
+
+===== PAGE 9 =====
+Downstream Task Degradation: The ultimate goal of a UAV surveillance pipeline is not
+merely to produce visually pleasing images, but to support reliable automated analysis —
+specifically object detection. As documented in the Retinexformer work by Cai et al. [2], low-
+light conditions directly impair the performance of object detection networks, causing
+detectors to miss objects or produce inaccurate localizations. The challenge is therefore not
+only image quality restoration but the preservation and recovery of the specific structural
+features (edges, shapes, textures) that object detectors depend upon.
+1.4 Signal Degradation in Wireless Transmission Channels
+From an ECE perspective, the transmission of image data from a UAV to a GCS constitutes a
+baseband communication system operating over a fading wireless channel. Understanding
+the signal model is essential to the design of a channel-noise-robust enhancement system.
+Consider a UAV transmitting an image signal II I over a wireless channel. The received signal
+at the GCS can be modeled as:
+4
+where s(t) is the transmitted image signal, h(t) is the time-varying channel impulse response
+representing multipath fading, and n(t) is the additive noise process. For the simplified AWGN
+channel model considered in this project:
+leading to the received image:
+where x is the transmitted image (already low-light degraded), y is the received image, and η
+is independently and identically distributed (i.i.d.) Gaussian noise added to each pixel.
+The impact of AWGN on image quality is quantified by the Signal-to-Noise Ratio (SNR),
+defined in the image domain as:
+As σ\sigma σ increases (higher noise level), the SNR decreases, and image quality degrades.
+In this project, AWGN noise levels are parameterized by σ normalized in the range [0,1],
+corresponding to pixel values in [0,1]. The training noise range used is σ ∈ [15/255,50/255],
+representing mild to heavy wireless channel degradation. Note that sensor-level noises such
+as shot noise, thermal noise, and read noise — while present in real UAV cameras — are
+outside the scope of this project and are identified as future work.
+
+===== PAGE 10 =====
+5
+1.5 Proposed System Overview
+The proposed system, UAV Night Vision Surveillance Engine, is an end-to-end deep learning
+pipeline designed to tackle the dual degradation problem described above. The system
+integrates three core components:
+Component 1 — AWGN Channel Noise Simulation: 
+A Python-based AWGN simulator injects controlled levels of Gaussian noise into low-light
+UAV images, replicating the effect of wireless channel degradation. The noise level σ\sigma σ
+is randomly sampled from the range [15,50][15, 50] [15,50] (normalized by 255) during
+training, making the enhancement model noise-blind and therefore applicable to real-world
+transmission scenarios without requiring knowledge of the exact noise level.
+Component 2 — UAVNightVisionNet (Enhancement Model): 
+A custom lightweight CNN-based image restoration network that jointly addresses low-light
+enhancement and AWGN denoising. The model is inspired by Retinex theory and uses
+frequency-aware illumination estimation, noise-safe reflectance extraction, multi-scale
+cross-scale refinement blocks, and residual reconstruction. The final V11 version of the
+model contains approximately 663,893 trainable parameters and is trained using a
+composite perceptual restoration loss.
+Component 3 — YOLOv8 Object Detection: 
+The enhanced image output from UAVNightVisionNet is passed to a YOLOv8 (nano variant)
+detector for object detection. YOLOv8 is a state-of-the-art single-stage detector that
+performs well on small objects in aerial images. The detection pipeline identifies pedestrians
+and vehicles as the primary target classes, with the ability to extend to additional threat
+classes in future work.
+
+===== PAGE 11 =====
+6
+1.6 System Pipeline
+The complete end-to-end pipeline of the proposed system is illustrated in Figure 1.1. The
+flow proceeds from image acquisition aboard the UAV, through wireless channel degradation,
+to enhancement and finally to object detection and output.
+Fig 1.1 Flowchart of the pipeline
+
+===== PAGE 12 =====
+7
+1.7 Objectives of the Project
+The specific objectives of this project are:
+1.To design and implement a deep CNN-based image enhancement model
+(UAVNightVisionNet) that jointly performs low-light illumination recovery and AWGN
+channel noise suppression in UAV aerial images.
+2.To develop a realistic AWGN wireless channel noise simulator that replicates
+communication-level image degradation for both training data augmentation and system
+evaluation.
+3.To integrate a state-of-the-art object detection model (YOLOv8) into the enhancement
+pipeline and demonstrate measurable improvements in detection reliability on enhanced
+images compared to unprocessed degraded inputs.
+4.To evaluate the system using standard image quality metrics (PSNR and SSIM) across a
+range of AWGN noise levels (σ = 0, 15, 25, 40, 50) and demonstrate graceful
+performance degradation rather than catastrophic failure under increasing channel
+noise.
+5.To compare the noise robustness of a mixed-condition trained model (V11) against a
+clean-only baseline model and quantify the robustness trade-off.
+6.To train the enhancement model on publicly available paired low-light datasets (LOLv1
+and LOLv2) and provide an open, reproducible training and evaluation framework.
+1.8 Scope and Limitations
+In Scope:
+Low-light image enhancement using deep learning for UAV aerial imagery
+AWGN-based wireless channel noise modeling and simulation
+Supervised image restoration using paired LOLv1 and LOLv2 datasets
+Object detection using YOLOv8 on enhanced images
+Evaluation of PSNR, SSIM, and detection confidence metrics
+Out of Scope (Future Work):
+Sensor-level noise modeling (shot noise, thermal noise, read noise) — these are
+acknowledged as future scope
+Fading channel models beyond AWGN (Rayleigh, Rician fading)
+Real-time edge deployment on embedded drone hardware
+Multi-spectral or thermal infrared imaging
+Detection of specific threat objects (weapons, explosives, armed personnel) — proposed
+as defense application extension
+
+===== PAGE 13 =====
+Chapter 2 : Preliminaries
+8
+2.1 Image Formation in UAV Camera Systems
+Before addressing the problem of image degradation and restoration, it is essential to
+understand how a digital image is physically formed in a UAV-mounted camera system. The
+image formation process governs the nature and characteristics of degradations that
+subsequently affect the captured signal.
+A UAV camera system consists of a lens assembly, an image sensor (typically a CMOS
+sensor), and an image signal processor (ISP). When light reflected from a scene enters the
+lens, it is focused onto the sensor plane. The sensor is a two-dimensional array of
+photodetectors, each corresponding to one pixel in the output image. Each photodetector
+converts incident photons into an electrical charge through the photoelectric effect, which is
+then read out, amplified, and digitized to produce a discrete pixel intensity value.
+Radiometric Image Formation Model:
+The intensity I(i,j) recorded at pixel (i,j) of the image can be expressed as:
+where:
+L(i,j,λ,ω) is the scene radiance at wavelength λ\lambda λ and direction ω\omega ω
+R(λ) is the spectral responsivity of the sensor at wavelength λ\lambda λ
+τ is the lens transmission factor
+A is the effective aperture area
+θ is the angle of incidence
+n
+ represents sensor noise contributions
+sensor
+In practice, this is simplified to the discrete linear model:
+where k is the sensor gain (related to ISO setting), E(i,j) is the irradiance at pixel (i,j), and t
+​ is
+the exposure time. This model reveals that the recorded pixel intensity is directly
+proportional to the product of scene irradiance and exposure time, scaled by sensor gain.
+exp
+Color Image Representation:
+A digital color image is represented as a three-channel tensor I ∈ R
+, where H and W are
+the image height and width respectively, and the three channels correspond to the Red (R),
+Green (G), and Blue (B) color components. Each pixel value is normalized to the range [0,1] in
+this work (where 0 represents black and 1 represents maximum intensity), corresponding to
+the digital values [0,255] in 8-bit quantization.
+H×W×3
+
+===== PAGE 14 =====
+UAV-Specific Imaging Considerations:
+UAV cameras introduce several additional factors that affect image formation:
+Altitude and Scale: Objects at ground level appear at reduced scale. A person at 50m
+altitude subtends significantly fewer pixels than at 5m, reducing the structural
+information available for detection.
+Platform Motion: Drone vibration and translational motion during the exposure window
+introduce motion blur, modeled as convolution with a point spread function (PSF).
+Atmospheric Attenuation: Light reflected from ground objects must travel through the
+atmosphere before reaching the drone sensor, introducing scattering and absorption
+effects.
+2.2 Digital Image Representation and Signal Model
+A digital image is treated as a discrete 2D signal sampled on a regular spatial grid. For a
+grayscale image, the signal is a matrix x ∈ R
+, where each entry x(i,j) represents the
+luminance intensity at spatial location (i,j). For an RGB color image, it is a 3-channel tensor as
+defined above.
+H×W
+General Degradation Model:
+In image restoration literature, a degraded observation y is modeled as a function of the
+original clean image x and a degradation process:
+where H(⋅) is a degradation operator (blurring, downsampling, illumination reduction, etc.)
+and η is an additive noise term. The goal of image restoration is to invert this process: given y,
+estimate x^ that is as close as possible to x.
+Low-Light Degradation Model:
+In the specific context of low-light imaging, the degradation operator H(⋅) models the effect
+of insufficient illumination. Formally, following the Retinex theory (detailed in Section 2.7), a
+y
+ relates to the normal-light image x as:
+low​
+where L(i,j) ∈ (0,1] is the spatially varying illumination map that is severely reduced (close to
+0) in dark regions. The restoration task is to recover x from y
+.
+low​
+Combined Degradation Model (Low-Light + AWGN):
+In this project, the received image at the ground station suffers from both low-light
+degradation and AWGN channel noise. The combined degradation model is:
+where L is the element-wise illumination map and η is i.i.d. Gaussian noise. The
+enhancement model fθ​ must simultaneously brighten the image (recover x from x⋅L) and de
+noise (suppress η), making this a joint ill-posed inverse problem.
+9
+
+===== PAGE 15 =====
+2.4 Additive White Gaussian Noise (AWGN) — Mathematical Model
+2.4.1 Gaussian Noise Probability Density Function
+AWGN is characterized by a zero-mean Gaussian distribution. The probability density
+function (PDF) of the noise random variable η is:
+where σ  is the noise variance. For a 2D image, each pixel (i,j)(i,j) (i,j) receives an
+independent noise sample  η(i,j)∼N(0,σ2), giving the joint distribution:
+2
+where N=H×W is the total number of pixels. This spatial independence across pixels,
+combined with the flat frequency spectrum, makes AWGN the most tractable and widely
+used noise model in image restoration research.
+2.4.2 Signal-to-Noise Ratio (SNR)
+The Signal-to-Noise Ratio quantifies the strength of the desired signal relative to the noise.
+For a discrete image x of size H×W corrupted by noise η, SNR is defined as:
+In the normalized image domain with pixel values in [0,1] and noise parameterized by σ:
+The table below summarizes the approximate SNR values corresponding to the noise levels
+used in this project:
+10
+
+===== PAGE 16 =====
+The theoretical maximum data rate over this channel is given by the Shannon-Hartley
+theorem:
+The primary objective of the enhancement model is to maximize the effective output SNR,
+taking a heavily degraded input (7–12 dB) and restoring it toward the clean reference.
+2.4.3 Effect of AWGN on Image Quality
+AWGN corrupts all spatial frequency components uniformly. In smooth regions, it introduces
+random graininess. At edges, it masks local gradient structure — the edge contrast ratio
+decreases as:
+Since ||∇η||  ∝ σ2, increasing σ progressively masks the edge features that object detectors
+depend on. At σ=50, pixel-level noise perturbations of ±50 intensity units are sufficient to
+completely overwhelm fine structural details of small aerial objects spanning only 10–30
+pixels in typical UAV imagery.
+2
+2.5 Wireless Transmission Channel Model for UAV Systems
+The wireless link between a UAV and the ground station is a radio frequency communication
+channel. In this project, the AWGN channel is adopted as the primary degradation model. It
+assumes no multipath fading and models noise as the sole impairment:
+where B is the channel bandwidth. A decrease in SNR — caused by increased UAV-to-GCS
+distance, interference, or atmospheric effects — directly reduces channel capacity, causing
+image data to be received with corruption that manifests as noise-like pixel distortion.
+AWGN Simulation in the Pixel Domain:
+In the implemented system, AWGN is simulated directly on image tensors. A noise tensor is
+drawn from the standard normal distribution, scaled by σ, and added to the image:
+where σ is uniformly sampled from U(15/255,50/255) during training. The model is trained
+as a noise-blind restorer — it receives no information about σ\sigma σ and must infer the
+noise level from the image itself, making it applicable to real-world deployment without
+knowledge of channel conditions.
+11
+
+===== PAGE 17 =====
+2.6 Image Quality Metrics
+2.6.1 Peak Signal-to-Noise Ratio (PSNR)
+PSNR is the standard full-reference metric in image restoration. It is defined via the Mean
+Squared Error (MSE) between the restored image x^ and reference x:
+where MAX=1.0 for normalized images. A higher PSNR indicates lower pixel-level error.
+General quality thresholds are: above 30 dB is considered good restoration, 20–30 dB is
+moderate, and below 20 dB is poor. The V11 model achieves 21.09 dB under clean
+conditions and degrades gracefully to 17.72 dB at σ=50\sigma = 50 σ=50, compared to the
+clean-only baseline which catastrophically collapses to 8.50 dB at the same noise level.
+2.6.2 Structural Similarity Index Measure (SSIM)
+SSIM captures perceptual quality by comparing luminance, contrast, and structure between
+images:
+where μ ​, μ  are local means, σ ​, σ
+ are local variances, σ
+ is local cross-covariance, and
+C , C ​ are small stabilization constants. SSIM ∈ [−1,1], with SSIM = 1 indicating perfect
+structural identity. It is computed over local 11×1111 \times 11 11×11 windows and
+spatially averaged. For RGB images it is computed per channel and averaged across
+channels.
+x
+x^​
+x
+2
+x^
+2​
+xx^​
+1​
+2
+SSIM is a more perceptually meaningful complement to PSNR. The V11 model achieves
+SSIM = 0.7705 under clean conditions and maintains SSIM = 0.5197 at  σ=50, versus the
+clean-only baseline which degrades to 0.18 at the same level — demonstrating strong
+structural preservation under heavy channel noise.
+2.7 Retinex Theory of Image Enhancement
+Retinex theory, proposed by Edwin Land (1977), postulates that any image I can be
+decomposed into two multiplicative components:
+12
+
+===== PAGE 18 =====
+where R(i,j) is the reflectance (intrinsic surface properties, illumination-independent) and
+L(i,j) is the illumination map (spatially varying lighting). In a low-light image, L is small across
+most of the image. Enhancement involves estimating L and recovering reflectance via:
+In the logarithmic domain, this multiplicative model becomes additive, simplifying
+computation:
+Limitation under AWGN: Classical Retinex assumes a noise-free image. Under AWGN, the
+division I/L^ amplifies noise severely in dark pixel regions where L^≈0. This is a critical failure
+mode for UAV channel-degraded imagery. The proposed UAVNightVisionNet addresses this
+through a learnable noise-safe reflectance extraction:
+where α is a learnable scalar that balances reliance on Retinex division against direct image
+signal. This prevents noise amplification in very dark regions and is discussed in detail in
+Chapter 4.
+2.8 Introduction to Convolutional Neural Networks for Image Restoration
+Convolution Operation:
+The core operation of a CNN maps an input feature map F ∈ R
+ through a learnable
+kernel K to produce output features:
+H×W×Cin​
+Dilated Convolution:
+A dilated convolution with dilation rate dd d expands the receptive field without increasing
+parameters:
+13
+
+===== PAGE 19 =====
+2.9 Introduction to Object Detection — YOLO Framework
+Object detection localizes and classifies multiple objects in an image. Given input I∈R
+, a
+detector outputs a set D={(b ​,c ​,s ​)}, where b ​=(x ​,y ​,w ​,h ) is the bounding box, c  is the class
+label, and s  ∈ [0,1] is the confidence score.
+H×W×3
+k
+k
+k
+k
+k
+k
+k
+k​
+k​
+k​
+YOLO Architecture:
+YOLO (You Only Look Once) is a single-stage detector that reformulates detection as a direct
+regression problem, predicting bounding boxes and class probabilities in a single forward
+pass — making it significantly faster than two-stage methods. The detection confidence is:
+where IoU (Intersection over Union) between predicted and ground-truth boxes is:
+YOLOv8 (Ultralytics, 2023) — the version used in this project — features an anchor-free
+decoupled head, a CSP backbone, and a PAN-FPN neck for multi-scale feature aggregation.
+The nano variant (yolov8n.pt) is used for its balance between speed and accuracy in
+surveillance scenarios.
+Detection Evaluation Metrics:
+Average Precision (AP) at IoU = 0.50 is the area under the Precision-Recall curve:
+Mean Average Precision (mAP) averages AP over all classes:
+mAP50-95 extends this by averaging over IoU thresholds from 0.50 to 0.95 in steps of 0.05,
+giving a more comprehensive measure of localization quality.
+The practical significance of these metrics is demonstrated in Chapter 6: under AWGN σ=50,
+unprocessed images yield YOLOv8 detection confidence as low as 1.5%, while images
+enhanced by UAVNightVisionNet maintain above 68.5% — a difference that is the difference
+between a functional and a failed surveillance system.
+For a 3×3 kernel, dilation rates d=1,2,4 produce effective receptive fields of 3×3, 5×5, and
+9×9 respectively. The CrossScaleRefinementBlock in UAVNightVisionNet uses parallel
+branches with d=1,2,4d = 1, 2, 4 d=1,2,4 to simultaneously capture local edge detail,
+medium-scale texture, and wider scene context — all critical for aerial image restoration.
+14
+
+===== PAGE 20 =====
+3.1 Low-Light Image Enhancement Techniques
+Low-light image enhancement has been an active area of research for several decades, with
+approaches broadly categorized into classical methods and deep learning-based methods.
+3.1.1 Classical Methods
+Early approaches to low-light enhancement relied entirely on hand-crafted image processing
+operations. Histogram Equalization (HE) redistributes pixel intensities to span the full
+dynamic range, improving global contrast. However, it operates uniformly across the image
+without considering spatial illumination variation, often producing over-enhanced regions,
+color distortion, and amplified noise. Contrast Limited Adaptive Histogram Equalization
+(CLAHE) partially addresses this by dividing the image into tiles and applying equalization
+locally with a contrast limit, but it still fails to preserve natural color balance in severely dark
+images.
+Gamma Correction applies a nonlinear power-law transformation to pixel intensities:
+While simple and computationally efficient, gamma correction applies a global
+transformation that ignores spatial illumination variation and degrades noise performance.
+Retinex-based classical methods offered a more principled approach by grounding
+enhancement in the illumination-reflectance decomposition model. LIME (Low-light Image
+Enhancement via Illumination Map Estimation) by Guo et al. estimates the illumination map
+by finding the maximum of R, G, and B channel values per pixel, then refines it using a
+structural prior. While this improves local brightness, the output frequently suffers from color
+distortion and noise amplification, particularly in very dark or noisy regions. As noted by Singh
+et al. [1], such classical methods produce outputs that "suffer from color distortion and
+noise" when evaluated on aerial low-light images from UAV platforms.
+The fundamental limitation of all classical methods is their reliance on fixed, hand-crafted
+rules that cannot adapt to the diversity of real-world degradation conditions encountered in
+UAV imagery — varying illumination patterns, altitude-dependent scale changes, and
+simultaneous channel noise.
+Chapter 3: Literature Review
+15
+
+===== PAGE 21 =====
+3.1.2 Deep Learning Based Methods
+The introduction of paired low-light datasets and deep learning frameworks fundamentally
+transformed low-light enhancement. CNN-based methods learn the mapping from degraded
+to enhanced images directly from data, eliminating the need for hand-crafted priors.
+RetinexNet (Wei et al., 2018) combined Retinex decomposition with deep learning by
+training separate CNNs to estimate illumination and reflectance components. While this
+provided interpretability, the multi-stage training pipeline was cumbersome — individual
+networks had to be trained independently before end-to-end fine-tuning, making
+optimization difficult.
+Zero-DCE (Guo et al., 2020) proposed a zero-reference approach that estimates image-
+specific enhancement curves without requiring paired training data. It formulates
+enhancement as a curve estimation task with differentiable non-reference loss functions.
+While effective in many scenarios, it lacks the denoising capability needed for channel-noise-
+corrupted images.
+EnlightenGAN (Jiang et al., 2021) employed a generative adversarial network for unpaired
+low-light enhancement, removing the need for paired training data. However, GAN-based
+methods introduce training instability and can generate hallucinated textures that are
+unsuitable for surveillance applications where fidelity to the true scene is critical.
+Brahmaji Rao et al. [3] proposed a CNN-based approach with residual connections for low-
+light image enhancement, demonstrating improvements in PSNR and SSIM over classical
+methods. Their work highlighted the effectiveness of a paired training strategy and
+composite loss functions that capture both pixel-level and perceptual differences — an
+approach that directly informs the loss design of the proposed UAVNightVisionNet.
+RNet (Singh et al., IEEE GRSL 2022) [1] proposed a multi-resolution architecture specifically
+designed for low-light enhancement of UAV aerial images. RNet uses multiple parallel feature
+streams at different resolutions to simultaneously capture local semantic information and
+global context. The highest resolution stream preserves fine detail, while lower resolution
+streams understand broader scene structure. Information is exchanged between streams at
+multiple stages through downsampling and upsampling operations. On a synthetic aerial
+low-light dataset derived from iSAID, RNet achieved PSNR of 28.09 dB and SSIM of 0.91,
+outperforming UNet, HRNet, and classical methods. Their ablation study demonstrated that
+both parallel feature streams and multi-resolution features positively contribute to
+performance — parallel streams having a larger impact than multi-resolution features alone.
+16
+
+===== PAGE 22 =====
+Retinexformer (Cai et al., ICCV 2023) [2] proposed the first Transformer-based algorithm for
+low-light image enhancement. Their One-stage Retinex-based Framework (ORF) addresses a
+key limitation of prior Retinex methods: the original model assumes corruption-free images,
+which is inconsistent with real under-exposed scenes. Retinexformer reformulates the
+Retinex model with perturbation terms for both reflectance and illumination to model noise
+and artifacts. Their Illumination-Guided Multi-head Self-Attention (IG-MSA) mechanism uses
+illumination representations to direct the computation of self-attention across regions of
+different lighting conditions. With only 1.61M parameters and 15.57G FLOPS, Retinexformer
+achieves PSNR of 25.16 dB on LOLv1 and 22.80 dB on LOLv2-real, significantly
+outperforming prior state-of-the-art methods including SNR-Net, MIRNet, and Restormer.
+Critically, Retinexformer also demonstrated improved downstream object detection
+performance on the ExDark dataset, achieving 66.1 mean AP — confirming that better
+illumination recovery directly translates to better detection reliability, a finding central to the
+motivation of this project.
+3.2 Image Restoration Under Communication Noise
+While low-light enhancement has received substantial attention, the problem of jointly
+handling optical degradation and wireless channel noise in a single restoration framework
+has been comparatively underexplored.
+Classical denoising methods such as Non-Local Means (NLM) exploit self-similarity in images
+to suppress Gaussian noise by averaging similar patches. The denoised pixel is computed as
+a weighted average:
+where w(i,j) are similarity weights and Z(i) is a normalization factor. While effective for
+moderate noise levels, NLM degrades for high σ and does not incorporate illumination
+recovery.
+BM3D (Block Matching 3D) is a widely used classical denoising benchmark that groups
+similar image patches into 3D arrays and applies collaborative filtering in the transform
+domain. It achieves strong PSNR performance but cannot jointly address the low-light
+component and requires knowledge of the noise level  σ.
+DnCNN (Zhang et al., 2017) demonstrated that a plain CNN with residual learning can
+effectively denoise Gaussian noise across a range of σ values, an approach called blind
+Gaussian denoising. The network learns to predict the noise residual rather than the clean
+image, connecting directly to the residual reconstruction design of UAVNightVisionNet.
+The key research gap identified from this survey is that prior restoration methods address
+either low-light enhancement or Gaussian denoising independently. No prior work in the UAV
+aerial imaging context jointly trains a single lightweight network to handle both degradations
+simultaneously with a composite perceptual loss, nor evaluates the robustness trade-off
+between clean-only and mixed-condition training strategies across multiple AWGN severity
+levels.
+17
+
+===== PAGE 23 =====
+3.3 UAV-Based Surveillance and Aerial Object Detection
+UAV-based surveillance introduces unique challenges distinct from ground-level imaging.
+Aerial perspective causes objects to appear at small scale, reducing the pixel-level
+information available for detection. Standard object detection models trained on ground-
+level datasets transfer poorly to aerial imagery without domain adaptation.
+VisDrone is the most widely used benchmark dataset for UAV-based object detection,
+providing annotated aerial images across diverse scenes, altitudes, and lighting conditions. It
+has become the standard evaluation dataset for drone surveillance research. The detector
+evaluation in this project uses VisDrone annotations for computing AP50 and mAP50-95
+metrics.
+Several prior works have examined object detection in adverse conditions. The connection
+between image enhancement and detection performance was studied by Cai et al. [2] in their
+low-light detection experiments on the ExDark dataset, showing that enhanced images
+consistently improve YOLO-v3 detection AP across 12 object categories. Singh et al. [1]
+similarly showed that low-light enhancement of UAV aerial images improves the
+informativeness and visual quality of detected scenes in night-time drone footage.
+The surveillance application of UAV systems extends beyond civilian use. Potential defense
+and military applications — including detection of armed personnel, suspicious objects, and
+perimeter intrusion — represent a compelling motivation for reliable nighttime UAV
+surveillance, proposed as future extension of this work.
+3.4 Object Detection in Degraded Conditions
+Applying object detectors directly to degraded images is well documented to produce poor
+results. YOLO-family detectors, while highly capable under normal conditions, are sensitive
+to input image quality. Noise and low contrast disrupt the local gradient features and texture
+patterns on which CNN-based detectors rely.
+YOLOv8 (Ultralytics, 2023) represents the current state of the art in single-stage detection
+and is used in this project as the downstream detection module. Its anchor-free design and
+decoupled head make it robust to scale variation — an important property for aerial object
+detection. However, without image enhancement preprocessing, its performance degrades
+substantially under the noise conditions studied in this work: at AWGN σ= 50, direct
+application to unprocessed images yields detection confidence of approximately 1.5%,
+effectively rendering the detector non-functional.
+The integration of an enhancement preprocessing stage before a fixed pre-trained detector is
+a practical deployment strategy: the detector parameters need not be retrained, and the
+enhancement model alone bridges the gap between degraded input and detection-ready
+output. This modular design is the architecture adopted in this project.
+18
+
+===== PAGE 24 =====
+3.5 Comparative Summary of Existing Methods and Research Gap
+The table below summarizes the key characteristics and limitations of the most relevant prior
+methods:
+The survey reveals a clear and specific research gap: no existing lightweight method
+simultaneously addresses low-light enhancement, AWGN channel noise robustness, and
+downstream object detection improvement in a UAV aerial imaging context using a
+composite perceptual loss with explicit mixed-condition training. The proposed system
+directly fills this gap.
+Key differentiating contributions of this work are:
+A single end-to-end CNN that jointly learns low-light recovery and AWGN denoising
+through a 50/50 clean-noisy mixed training strategy.
+A noise-safe Retinex-inspired reflectance extraction that prevents noise amplification in
+dark regions — a failure mode of all classical Retinex methods.
+An eight-component composite perceptual loss (AWGNPerceptualTotalLoss) that
+explicitly balances pixel fidelity, structural similarity, perceptual quality, frequency
+consistency, exposure control, and color balance.
+Demonstrated graceful degradation under AWGN σ ∈ [0,50] versus catastrophic failure
+of clean-only baselines, with direct verification through downstream YOLOv8 detection
+confidence metrics.
+19
+
+===== PAGE 25 =====
+4.1 Overall System Architecture
+The proposed system is an end-to-end pipeline that takes a low-light UAV aerial image,
+simulates wireless channel degradation, restores the degraded image using a deep CNN, and
+performs object detection on the enhanced output. The four-stage pipeline is illustrated in
+Figure 4.1.
+Chapter 4: System Design and
+Methodology
+Figure 4.1: End-to-end system pipeline.
+4.2 Dataset Description
+4.2.1 LOLv1 Dataset
+The Low-Light (LOL) version 1 dataset contains 485 paired training and 15 test image pairs of
+real low-light and corresponding normal-light images. Images are captured in indoor and
+outdoor environments under varying illumination conditions. LOLv1 is the primary
+benchmark for supervised low-light enhancement and is the foundational dataset for training
+UAVNightVisionNet.
+4.2.2 LOLv2 Real Captured Dataset
+LOLv2-real contains 689 training and 100 test paired images captured under more diverse
+and challenging real-world low-light conditions than LOLv1. Its greater scene diversity and
+more severe illumination degradation make it an important complement to LOLv1 for
+improving model generalization. As demonstrated by Cai et al. [2], models trained and
+evaluated on LOLv2-real better reflect real-world deployment performance.
+20
+
+===== PAGE 26 =====
+4.2.3 VisDrone2019 Dataset
+VisDrone2019 is used for object detection evaluation. It contains UAV-captured aerial
+images annotated with bounding boxes across 10 object categories including pedestrians
+and vehicles. It provides the ground truth for computing AP50 and mAP50-95 detection
+metrics on enhanced outputs.
+4.2.4 Training Dataset Mixture
+The final V11 model is trained on a 60/40 mixture of LOLv1 and LOLv2-real samples
+respectively. Within each batch, a 50/50 split between clean and AWGN-noisy samples is
+maintained, exposing the model equally to both degradation conditions during training.
+4.3 Data Preprocessing and Augmentation
+All images are resized to 256×256 pixels and normalized to [0,1][0, 1] [0,1]. The following
+augmentations are applied during training to improve generalization:
+Random horizontal and vertical flipping
+Random rotation (±15°)
+Random brightness and contrast jitter
+AWGN noise injection at randomly sampled  σ ∈ [15/255,50/255] for the noisy training
+split
+At inference, images are processed at their original resolution with no augmentation.
+4.4 AWGN Channel Noise Simulation
+4.4.1 Mathematical Model
+The AWGN simulation models the degradation introduced during wireless transmission from
+the UAV to the ground station. A received image y is obtained from the transmitted image x
+as:
+where σ controls noise severity. The noise level is uniformly sampled during training:
+4.4.2 Implementation
+The noise tensor is generated from a standard normal distribution, scaled by σ, and added
+channel-wise to the image tensor:
+The clamping operation enforces the valid pixel range. Noise is applied independently to
+each color channel, consistent with the AWGN channel model assumption of spatially and
+spectrally independent noise.
+21
+
+===== PAGE 27 =====
+4.5 UAVNightVisionNet — Enhancement Model
+4.5.1 Overview
+UAVNightVisionNet is a lightweight end-to-end CNN designed for joint low-light
+enhancement and AWGN denoising. The model has approximately 663,893 trainable
+parameters and processes 256×256 RGB images. It consists of five functional stages:
+frequency-aware light estimation, noise-safe reflectance extraction, encoding, cross-scale
+refinement, and residual decoding.
+The complete forward pass can be summarized as:
+where L is the estimated illumination, R
+ is the noise-safe reflectance, E is the encoder, and  
+D is the decoder producing the residual correction.
+safe
+4.5.2 FrequencyAwareLightEstimator
+The illumination estimator operates in both spatial and frequency domains to produce a
+spatially smooth illumination map L ∈[0,1]
+.
+H×W
+Spatial branch: Two convolutional layers with a large 7×7 kernel capture broad spatial
+illumination patterns:
+Frequency branch: The input is transformed to the frequency domain using the 2D Fast
+Fourier Transform (FFT). The magnitude spectrum captures global illumination structure:
+The two branches are concatenated and fused through a 1×1 convolution followed by
+sigmoid activation to produce the illumination map:
+Using frequency information allows the estimator to distinguish between low-frequency
+illumination variation and high-frequency noise — a distinction that purely spatial estimators
+miss.
+4.5.3 Noise-Safe Reflectance Extraction
+Classical Retinex computes reflectance as R=I/L, which amplifies noise severely in dark
+regions where L≈0. The noise-safe formulation introduces a learnable balance parameter α:
+where  ϵ=10  prevents division by zero and α is a learnable scalar initialized to 0.1. The
+second term α⋅y provides a direct signal path that bypasses the division, preventing noise
+amplification. The model learns the optimal balance between the two terms during training.
+−6
+^ 
+^
+22
+
+===== PAGE 28 =====
+4.5.4 Encoder
+The encoder progressively extracts hierarchical features from the noise-safe reflectance
+through three resolution levels, each consisting of a convolutional block followed by 2×
+downsampling:
+Each ConvBlock consists of: Conv(3×3) → InstanceNorm → LeakyReLU.
+4.5.5 CrossScaleRefinementBlock
+The CrossScaleRefinementBlock (CSRB) is the core feature refinement module. It captures
+multi-scale context using three parallel depthwise dilated convolution branches with dilation
+rates d=1,2,4:
+The branches are concatenated and fused:
+The residual addition ensures stable gradient flow. Eight such blocks are stacked in the
+bottleneck. This design captures edge detail, object texture, and scene context
+simultaneously without increasing parameter count — important for preserving the small
+aerial objects present in UAV imagery.
+4.5.6 Decoder and Residual Reconstruction
+The decoder mirrors the encoder using bilinear upsampling with skip connections:
+The skip connections concatenate encoder features at each resolution level, preserving
+spatial detail that would otherwise be lost in the downsampling path. 
+23
+
+===== PAGE 29 =====
+The final output is a residual correction map:
+The enhanced image is obtained by adding the residual to the input:
+This residual formulation means the network only needs to learn the correction rather than
+the full output — a simpler optimization target that leads to faster convergence and better
+preservation of already-correct regions.
+4.6 Object Detection — YOLOv8
+YOLOv8n (nano variant) from Ultralytics is used as the downstream object detector. It
+operates directly on the enhanced output of UAVNightVisionNet without any fine-tuning —
+the enhancement model alone is responsible for bridging the quality gap between degraded
+input and detection-ready output.
+Inference Configuration:
+The detection confidence score serves as the primary metric for evaluating the practical
+impact of the enhancement model: a higher confidence score on the same scene after
+enhancement directly reflects improved feature quality in the enhanced image.
+4.7 Loss Function — AWGNPerceptualTotalLoss
+The model is trained using a composite loss function that balances eight complementary
+objectives. The total loss is:
+4.7.1 Charbonnier Loss
+The Charbonnier loss is a differentiable approximation to the ℓ1\ell_1 ℓ1​ loss that is more
+robust to outliers than MSE:
+It penalizes large pixel errors less aggressively than ℓ, preserving fine texture detail while
+maintaining robustness to noise-induced outliers.
+2
+24
+
+===== PAGE 30 =====
+4.7.2 SSIM Loss
+The SSIM loss directly maximizes structural similarity between the enhanced and reference
+images:
+Minimizing this loss encourages the model to preserve local luminance, contrast, and
+structural patterns — complementing the pixel-level Charbonnier loss.
+4.7.3 VGG Perceptual Loss
+The perceptual loss measures feature-level similarity using activations from a pre-trained
+VGG-16 network:
+where ϕ​ denotes the feature map at layer l of VGG-16. Using deep features rather than pixel
+values captures high-level perceptual content such as textures, edges, and object parts,
+producing visually natural enhanced images.
+l
+4.7.4 Frequency Reconstruction Loss
+The frequency loss penalizes errors in the Fourier domain, ensuring that the spectral content
+of the enhanced image matches the reference:
+This loss is particularly important for AWGN denoising: since AWGN has a flat power spectral
+density that elevates all frequency components, the frequency loss directly penalizes the
+model for failing to suppress this elevation, making it a natural complement to spatial-
+domain losses.
+4.7.5 Grid Exposure Loss
+The grid exposure loss divides the image into a 4×4 grid of non-overlapping patches and
+penalizes deviation of each patch's mean intensity from a target exposure level μ
+ = 0.5:
+target​
+where Iˉ  is the mean intensity of patch k. This encourages spatially uniform exposure across
+the image, preventing over-brightening in already-bright regions and under-brightening in
+dark corners — a common failure mode of global enhancement methods.
+k​
+25
+
+===== PAGE 31 =====
+4.7.6 Channel Equilibrium Loss
+The channel equilibrium loss penalizes color imbalance between the R, G, and B channels of
+the enhanced output:
+where Iˉ  is the mean intensity of channel c. This prevents color shift artifacts that are
+common in Retinex-based methods.
+c​
+4.7.7 Aerial Saturation Loss
+The aerial saturation loss prevents over-saturation of bright regions (sky, reflective surfaces)
+that is common when enhancing dark aerial images:
+Pixels predicted above 0.95 are penalized quadratically, preventing the network from
+producing clipped highlights that destroy texture detail.
+4.7.8 Edge-Aware Smoothness Loss
+The edge-aware smoothness loss encourages the illumination map to be spatially smooth in
+texture-free regions while allowing sharp transitions at image edges:
+The exponential weighting e
+ reduces the smoothness penalty at image edges
+(where∣∂y∣ is large), allowing the illumination map to follow genuine scene boundaries
+without over-smoothing.
+−∣∂y∣
+4.7.9 Loss Weights
+The weights assigned to each loss component in the final V11 configuration are:
+26
+
+===== PAGE 32 =====
+Chapter 5: Training and
+Implementation
+5.1 Training Strategy Overview
+UAVNightVisionNet is trained in a fully supervised end-to-end manner using paired low-light
+and normal-light image samples. The training strategy is designed around two core
+principles:
+Noise Robustness via Mixed-Condition Training: Half of each training batch consists of
+clean low-light images (no channel noise), and the other half consists of AWGN-corrupted
+versions of the same images with randomly sampled σ∈[15/255,50/255]. This 50/50 split
+forces the model to learn a single unified restoration function that handles both clean and
+noisy inputs, rather than specializing to one condition. The model receives no explicit noise
+level information — it must infer degradation severity from the image itself.
+Dataset Mixing: Training samples are drawn from a 60/40 mixture of LOLv1 and LOLv2-real
+datasets respectively. This mixture balances the relative simplicity of LOLv1 (better
+supervised signal, cleaner pairs) with the greater scene diversity of LOLv2-real (better
+generalization), which is consistent with the findings of Cai et al. [2] on the benefit of multi-
+dataset training for low-light models.
+5.2 Model Evolution — V9, V10, V11
+The final V11 model was reached through iterative development across three major versions.
+Each version addressed specific limitations identified during evaluation.
+V9 — Baseline Enhancement Model: V9 was the initial low-light enhancement model
+trained exclusively on clean LOLv1 data with no AWGN exposure. It achieved strong clean-
+image performance of 22.74 dB PSNR under clean conditions. However, when evaluated
+under AWGN, performance degraded catastrophically — PSNR dropped below 10 dB at σ=40
+and the model produced visually corrupted outputs at σ=50. V9 established the clean-image
+performance ceiling but demonstrated the fundamental fragility of clean-only training.
+V10 — First AWGN-Aware Model: V10 introduced AWGN training augmentation for the first
+time. While this substantially improved robustness — maintaining PSNR of 17.54 dB at σ=50
+— it came at the cost of clean-image performance, which dropped to 17.40 dB (a 5.34 dB
+regression from V9). This clean-noisy trade-off, illustrated in Figure 5.1 (the V9 vs V10
+comparison image you have), confirmed that naive AWGN augmentation without careful
+dataset balancing degrades clean-condition performance unacceptably.
+V11 — Final Mixed-Condition Model: V11 resolved the V10 trade-off through three
+refinements:
+27
+
+===== PAGE 33 =====
+Adoption of the 60/40 LOLv1/LOLv2 dataset mixture
+Careful 50/50 clean/noisy batch balancing
+Introduction of the full eight-component AWGNPerceptualTotalLoss
+The result was a model achieving 21.09 dB PSNR under clean conditions — recovering most
+of V9's clean performance — while maintaining 17.72 dB at σ=50, demonstrating robust
+noise tolerance. This version is the proposed final system.
+Fig 5.1 - V9 vs V10 — Clean Image Performance and Robustness Under Wireless Noise
+5.3 V11 Training Configuration
+5.3.1 Hyperparameters
+28
+
+===== PAGE 34 =====
+5.3.2 Optimizer and Learning Rate Schedule
+The AdamW optimizer is used, which decouples weight decay from the gradient update — an
+improvement over standard Adam that reduces overfitting in deep networks. The update rule
+for parameter θ at step tt t is:
+where β ​=0.9, β =0.999, ϵ=10 , and λw​ is the weight decay coefficient. The last term
+represents the decoupled weight decay.
+1
+2​
+−8
+The learning rate follows a cosine annealing schedule that smoothly decays from the initial
+rate to the minimum over the full training duration:
+where T is the total number of training steps, ηmax​=2×10 , and ηmin​=1×10 . Cosine
+annealing avoids the abrupt learning rate drops of step schedulers and allows the model to
+settle smoothly into a sharp loss minimum.
+−4
+−6
+5.3.3 Gradient Clipping
+Gradient clipping is applied with a maximum norm of 1.0 to prevent exploding gradients
+during early training when the composite loss produces large gradient magnitudes from
+multiple components simultaneously:
+This stabilizes training particularly in the first 20 epochs where the perceptual and frequency
+loss components can produce high-variance gradient signals.
+29
+
+===== PAGE 35 =====
+5.4 Training Convergence Analysis
+The V11 model converges stably over 150 epochs. Key observations from the training curve:
+Epochs 1–30: Rapid loss reduction driven primarily by the Charbonnier and SSIM
+components as the model learns the broad illumination correction mapping.
+Epochs 30–80: Slower, steady improvement as the perceptual and frequency losses
+refine texture fidelity and spectral consistency.
+Epochs 80–150: Fine-tuning phase where the learning rate has decayed significantly; the
+model makes small but consistent improvements in PSNR and SSIM on the validation
+set.
+The mixed-condition training introduces additional variance in the loss curve compared to
+clean-only training, since the model alternates between clean and noisy samples. However,
+the cosine annealing schedule and gradient clipping maintain stable convergence
+throughout.
+5.5 Implementation Environment
+The training pipeline is modular — the AWGN simulator, dataloader, model, and loss function
+are implemented as independent components, allowing individual modules to be replaced or
+extended without modifying the rest of the pipeline. This modularity also facilitates the future
+addition of sensor noise models (shot noise, thermal noise) as planned in future work.
+30
+
+===== PAGE 36 =====
+Chapter 6: Results and Analysis
+6.1 Evaluation Metrics Used
+All models are evaluated using two standard full-reference image quality metrics:
+PSNR (dB): Measures pixel-level reconstruction fidelity. Higher is better.
+SSIM (0–1): Measures structural and perceptual similarity. Higher is better.
+Detection performance is evaluated using YOLOv8 average detection confidence score (%)
+across varying AWGN noise levels, serving as a direct measure of surveillance system
+reliability.
+6.2 PSNR Robustness Under Varying AWGN
+Figure 6.1 shows the output PSNR of the V11 model across increasing AWGN noise levels.
+The V11 model demonstrates graceful degradation — PSNR decreases by only 3.37 dB
+across the full noise range from clean to σ=50. This gradual decline confirms that the mixed-
+condition training strategy effectively builds noise robustness into the model without
+catastrophic performance collapse.
+Figure 6.1: PSNR Robustness Curve — Clean to Heavy Noise
+31
+
+===== PAGE 37 =====
+6.3 SSIM Robustness Under Varying AWGN
+Figures 6.2 and 6.3 show the SSIM structural curve of V11 under increasing noise levels.
+Figure 6.2: SSIM Structural Curve — Clean to Heavy Noise
+Figure 6.3: V11 Perceptual SSIM Structural Curve
+Even at heavy noise σ=50, V11 maintains SSIM above 0.51 — meaning the enhanced image
+retains over 51% structural similarity to the ground truth. The smooth monotonic decline
+without sudden collapse confirms robust structural preservation across all tested noise
+conditions.
+32
+
+===== PAGE 38 =====
+6.4 Clean vs. Mixed Conditions — Model Comparison
+Figures 6.4 and 6.5 present the critical comparison between the clean-only trained baseline
+and the V11 mixed-condition model across all noise levels.
+Figure 6.4: PSNR Comparison — Clean vs Mixed
+Conditions
+Figure 6.5: SSIM Structural Comparison — Clean vs Mixed
+Conditions
+6.4.3 Trade-off Analysis
+The clean-only model achieves slightly higher PSNR (22.74 dB) and SSIM (0.82) under clean
+conditions, but completely fails under channel noise — collapsing to 8.50 dB PSNR and 0.18
+SSIM at σ=50. The V11 mixed model accepts a modest clean-condition penalty of 1.65 dB
+PSNR and 0.05 SSIM in exchange for dramatically improved robustness across all noisy
+conditions. This trade-off is entirely acceptable for real-world UAV surveillance deployment
+where channel noise is always present to some degree.
+33
+
+===== PAGE 39 =====
+6.5 Downstream Object Detection Reliability
+Figure 6.6 presents the most practically significant result — the effect of enhancement on
+downstream YOLOv8 detection confidence under varying AWGN levels.
+These results demonstrate the direct practical value of the proposed system. Without
+enhancement, the detector essentially fails at σ≥40 (confidence below 5%). With V11
+enhancement, detection confidence remains above 68% even at the heaviest tested noise
+level — a difference of over 67 percentage points at σ=50.
+6.6 Summary of Results
+The table below consolidates the key quantitative results for V11:
+Figure 6.6: Downstream Object Detection Reliability Under Communication Noise]
+The V11 model successfully addresses both degradation pathways — low-light optical
+degradation and AWGN wireless channel noise — within a single lightweight 663K parameter
+network, maintaining reliable detection performance across all tested conditions.
+34
+
+===== PAGE 40 =====
+Chapter 7: Conclusion and Future
+Scope
+7.1 Conclusion
+This project presented an end-to-end deep learning pipeline for UAV-based surveillance
+under dual degradation conditions — low-light optical imaging and AWGN wireless channel
+noise. The proposed system addresses a real and practically significant signal recovery
+problem: images transmitted from a drone camera to a ground station are doubly degraded,
+and conventional enhancement methods fail to handle both degradation sources
+simultaneously.
+The core contribution is UAVNightVisionNet (V11), a lightweight CNN with approximately
+663K trainable parameters that jointly performs low-light illumination recovery and AWGN
+channel noise suppression. Built on a Retinex-inspired noise-safe reflectance extraction
+module, a frequency-aware illumination estimator, multi-scale CrossScaleRefinementBlocks
+with dilated convolutions, and an eight-component composite perceptual loss, the model
+learns a unified restoration function through mixed-condition training on LOLv1 and LOLv2-
+real datasets.
+The key quantitative outcomes of this work are:
+V11 achieves 21.09 dB PSNR and SSIM = 0.77 under clean conditions, degrading
+gracefully to 17.72 dB PSNR and SSIM = 0.52 at heavy AWGN (σ=50) — a total drop of
+only 3.37 dB across the full noise range.
+The clean-only baseline collapses catastrophically to 8.50 dB PSNR and SSIM = 0.18 at
+σ=50, confirming that mixed-condition training is essential for real-world deployment.
+Downstream YOLOv8 detection confidence improves from 1.5% to 68.5% at σ=50\sigma
+= 50 σ=50 after enhancement — a gain of over 67 percentage points — demonstrating that
+the proposed pipeline transforms a non-functional surveillance system into a reliable one
+under heavy channel noise.
+Even under clean conditions, V11 enhancement improves detection confidence from
+65.0% to 86.5%, confirming the independent value of low-light restoration for
+surveillance.
+The system validates the central hypothesis of this project: that a communication-aware,
+jointly trained deep restoration model can bridge the gap between degraded UAV imagery and
+reliable automated object detection, directly addressing the signal recovery problem from an
+ECE perspective.
+35
+
+===== PAGE 41 =====
+7.2 Limitations of the Current System
+Despite the strong results, several limitations are acknowledged:
+Sensor noise not addressed: Shot noise, thermal noise, and read noise from the drone
+camera sensor are not modeled or suppressed. These are present in real UAV imagery,
+particularly at high ISO settings in nighttime operation.
+AWGN-only channel model: Real wireless channels exhibit multipath fading (Rayleigh,
+Rician), Doppler effects, and burst errors that go beyond the AWGN model. The model's
+performance under these conditions is untested.
+No real-time edge deployment: The model has not been optimized or tested for
+deployment on embedded drone hardware (e.g., NVIDIA Jetson, Raspberry Pi). Real-
+time inference at drone frame rates requires further optimization.
+Detection limited to persons and vehicles: The current detection pipeline targets
+pedestrians and vehicles. Extension to other surveillance-relevant object classes
+requires additional training data and fine-tuning of YOLOv8.
+7.3 Future Scope
+7.3.1 Sensor Noise Modeling
+The next logical extension is to incorporate sensor-level noise — shot noise (Poisson),
+thermal noise, and read noise — into the training degradation model. A unified noise
+simulator combining sensor and channel noise would produce a more realistic training
+distribution and improve real-world performance of the restoration model.
+7.3.2 Advanced Channel Models
+Beyond AWGN, future work should incorporate Rayleigh and Rician fading channel models to
+simulate more realistic wireless transmission conditions. Joint optimization of the image
+compression, channel coding, and enhancement pipeline — following the paradigm of deep
+joint source-channel coding (JSCC) — represents a promising research direction.
+7.3.3 Real-Time Edge Deployment
+Deploying UAVNightVisionNet on drone-embedded hardware requires model compression
+techniques including knowledge distillation, structured pruning, and INT8 quantization. With
+only 663K parameters, the model is already lightweight by deep learning standards and is a
+strong candidate for edge deployment with modest optimization.
+36
+
+===== PAGE 42 =====
+7.3.4 Thermal and Infrared Imaging
+Extending the pipeline to thermal infrared (TIR) UAV imagery would significantly expand
+operational capability. Thermal cameras are inherently better suited for nighttime
+surveillance, and combining optical and thermal image fusion with the proposed
+enhancement pipeline could yield a more robust multi-modal surveillance system.
+7.3.5 Multi-Class Threat Detection for Defense Applications
+The most impactful future extension is the adaptation of this system for defense and military
+surveillance. The detection pipeline can be extended to identify threat-relevant objects
+including:
+Armed personnel — detection of individuals carrying weapons
+Firearms and explosives — identification of specific weapon types
+Unauthorized vehicle intrusion — perimeter security and border patrol
+Suspicious behavioral patterns — crowd anomaly detection
+UAV-based nighttime surveillance with robust communication-noise tolerance is directly
+applicable to border monitoring, military reconnaissance, counter-terrorism operations, and
+base perimeter security. The proposed system provides the foundational enhancement and
+detection pipeline upon which these defense applications can be built, representing a
+significant potential contribution to national security and defense technology.
+37
+
+===== PAGE 43 =====
+[1] A. Singh, A. Chougule, P. Narang, V. Chamola, and F. R. Yu, "Low-light image enhancement
+for UAVs with multi-feature fusion deep neural networks," IEEE Geoscience and Remote
+Sensing Letters, vol. 19, pp. 1–5, 2022, doi: 10.1109/LGRS.2022.3181106.
+[2] Y. Cai, H. Bian, J. Lin, H. Wang, R. Timofte, and Y. Zhang, "Retinexformer: One-stage
+Retinex-based transformer for low-light image enhancement," in Proceedings of the
+IEEE/CVF International Conference on Computer Vision (ICCV), Paris, France, 2023, pp.
+12504–12513.
+[3] B. Rao K. N., K. Nagesh Kumar, M. V. S. S. Indra Neel, K. C. D. Krishna Vamsi, M.
+Premchand Reddy, and P. Sai Kiran, "Image enhancement of low light image using deep
+learning," International Journal of Advanced Research in Science, Communication and
+Technology (IJARSCT), vol. 3, no. 3, pp. 511–517, Apr. 2023, doi: 10.48175/IJARSCT-9246.
+[4] C. Wei, W. Wang, W. Yang, and J. Liu, "Deep retinex decomposition for low-light
+enhancement," in Proceedings of the British Machine Vision Conference (BMVC), Newcastle,
+UK, 2018, pp. 1–12.
+[5] C. Guo et al., "Zero-reference deep curve estimation for low-light image enhancement," in
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition
+(CVPR), Seattle, WA, USA, 2020, pp. 1780–1789.
+[6] Y. Jiang et al., "EnlightenGAN: Deep light enhancement without paired supervision," IEEE
+Transactions on Image Processing, vol. 30, pp. 2340–2349, 2021.
+[7] X. Guo, Y. Li, and H. Ling, "LIME: Low-light image enhancement via illumination map
+estimation," IEEE Transactions on Image Processing, vol. 26, no. 2, pp. 982–993, Feb. 2017.
+[8] Z. Wang, A. C. Bovik, H. R. Sheikh, and E. P. Simoncelli, "Image quality assessment: From
+error visibility to structural similarity," IEEE Transactions on Image Processing, vol. 13, no. 4,
+pp. 600–612, Apr. 2004.
+[9] K. He, X. Zhang, S. Ren, and J. Sun, "Deep residual learning for image recognition," in
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition
+(CVPR), Las Vegas, NV, USA, 2016, pp. 770–778.
+[10] J. Redmon and A. Farhadi, "YOLOv3: An incremental improvement," arXiv preprint
+arXiv:1804.02767, 2018.
+[11] Ultralytics, "YOLOv8: A new frontier in object detection," Ultralytics, 2023. [Online].
+Available: https://github.com/ultralytics/ultralytics
+Bibliography
+38
+
+===== PAGE 44 =====
+39
+[12] E. H. Land, "The retinex theory of color vision," Scientific American, vol. 237, no. 6, pp.
+108–128, 1977.
+[13] S. W. Zamir et al., "Learning enriched features for real image restoration and
+enhancement," in Proceedings of the European Conference on Computer Vision (ECCV),
+Glasgow, UK, 2020, pp. 492–511.
+[14] S. W. Zamir et al., "Restormer: Efficient transformer for high-resolution image
+restoration," in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR), New Orleans, LA, USA, 2022, pp. 5728–5739.
+[15] X. Xu, R. Wang, C. W. Fu, and J. Jia, "SNR-aware low-light image enhancement," in
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition
+(CVPR), New Orleans, LA, USA, 2022, pp. 17815–17824.
+[16] Y. Zhang, J. Zhang, and X. Guo, "Kindling the darkness: A practical low-light image
+enhancer," in Proceedings of the 27th ACM International Conference on Multimedia, Nice,
+France, 2019, pp. 1632–1640.
+[17] K. Zhang, W. Zuo, Y. Chen, D. Meng, and L. Zhang, "Beyond a Gaussian denoiser:
+Residual learning of deep CNN for image denoising," IEEE Transactions on Image Processing,
+vol. 26, no. 7, pp. 3142–3155, Jul. 2017.
+[18] R. Wang, Q. Zhang, C. W. Fu, X. Shen, W. S. Zheng, and J. Jia, "Underexposed photo
+enhancement using deep illumination estimation," in Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR), Long Beach, CA, USA,
+2019, pp. 6849–6857.
+[19] C. S. Shannon, "A mathematical theory of communication," Bell System Technical
+Journal, vol. 27, no. 3, pp. 379–423, Jul. 1948.
+[20] J. Wang et al., "Deep high-resolution representation learning for visual recognition," IEEE
+Transactions on Pattern Analysis and Machine Intelligence, vol. 43, no. 10, pp. 3349–3364,
+Oct. 2021.
+[21] R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed. New York, NY, USA:
+Pearson, 2018.
+[22] S. Haykin, Communication Systems, 4th ed. New York, NY, USA: Wiley, 2001.
+[23] P. Garg, M. Mandal, and P. Narang, "Improving aerial instance segmentation in the dark
+with self-supervised low light enhancement," in Proceedings of the AAAI Conference on
+Artificial Intelligence, 2021, vol. 35, no. 18, pp. 15781–15782.

@@ -1,0 +1,34 @@
+# Root .gitignore for UAV-NightVision-System
+
+# Root-level logs and checkpoints
+/logs/
+*.pth
+*.pt
+*.onnx
+
+# UAV_Surveillance_Engine specific ignores
+UAV_Surveillance_Engine/data/
+UAV_Surveillance_Engine/experiments/
+UAV_Surveillance_Engine/results/
+UAV_Surveillance_Engine/tb_logger/
+UAV_Surveillance_Engine/wandb/
+UAV_Surveillance_Engine/tmp/
+UAV_Surveillance_Engine/pretrained_weights/
+UAV_Surveillance_Engine/__pycache__/
+UAV_Surveillance_Engine/drone_vision_core.egg-info/
+UAV_Surveillance_Engine/setup.log
+
+# Compiled python files
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+
+# OS and IDE files
+.DS_Store
+.idea/
+.vscode/
+.env
+.venv/
+venv/
+env/
